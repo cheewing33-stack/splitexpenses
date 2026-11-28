@@ -1,0 +1,1351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>SplitEase — Group Expense Splitter (4–8 Members)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+    }
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="min-h-screen pb-24">
+
+  <!-- Top Header -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
+    <div class="max-w-2xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0 flex-1">
+        <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-bold text-lg shrink-0 shadow-sm">
+          $
+        </div>
+        <div class="min-w-0 flex-1">
+          <input
+            id="tripTitleInput"
+            type="text"
+            value="Weekend Trip & Makan"
+            aria-label="Trip or Event Name"
+            class="w-full font-bold text-slate-900 text-base sm:text-lg bg-transparent border-b border-transparent hover:border-slate-300 focus:border-indigo-500 focus:outline-none truncate transition"
+          />
+          <div class="flex items-center gap-2 text-xs text-slate-500 mt-0.5">
+            <span id="saveStatusBadge" class="inline-flex items-center gap-1 text-emerald-600 font-medium">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Auto-saved locally
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 shrink-0">
+        <select
+          id="currencySelect"
+          aria-label="Currency"
+          class="bg-slate-100 hover:bg-slate-200/70 text-slate-800 text-xs sm:text-sm font-semibold rounded-lg px-2.5 py-2 border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer"
+        >
+          <option value="SGD ($)">SGD ($)</option>
+          <option value="USD ($)">USD ($)</option>
+          <option value="MYR (RM)">MYR (RM)</option>
+          <option value="THB (฿)">THB (฿)</option>
+          <option value="TWD (NT$)">TWD (NT$)</option>
+          <option value="EUR (€)">EUR (€)</option>
+          <option value="GBP (£)">GBP (£)</option>
+          <option value="JPY (¥)">JPY (¥)</option>
+        </select>
+
+        <button
+          id="resetAllBtn"
+          title="Reset All Data"
+          class="p-2 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition"
+        >
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <nav class="max-w-2xl mx-auto px-4 flex border-t border-slate-100 bg-white">
+      <button
+        data-tab="add"
+        class="tab-btn flex-1 py-3 text-xs sm:text-sm font-semibold border-b-2 border-indigo-600 text-indigo-600 flex items-center justify-center gap-1.5 transition"
+      >
+        <span>+ Add & Group</span>
+      </button>
+      <button
+        data-tab="expenses"
+        class="tab-btn flex-1 py-3 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center justify-center gap-1.5 transition"
+      >
+        <span>Expenses (<span id="expenseCountBadge">0</span>)</span>
+      </button>
+      <button
+        data-tab="settle"
+        class="tab-btn flex-1 py-3 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center justify-center gap-1.5 transition"
+      >
+        <span>Settle Up</span>
+      </button>
+    </nav>
+  </header>
+
+  <main class="max-w-2xl mx-auto px-4 pt-5 space-y-5">
+
+    <!-- TAB 1: ADD EXPENSE & GROUP MEMBERS -->
+    <section id="tab-add" class="space-y-5">
+
+      <!-- Group Members Card (4 to 8) -->
+      <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4 sm:p-5">
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <div>
+            <div class="flex items-center gap-2">
+              <h2 class="font-bold text-slate-900 text-base">Group Members</h2>
+              <span id="memberCountPill" class="text-xs font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700">4 / 8</span>
+            </div>
+            <p class="text-xs text-slate-500 mt-0.5">Tap any name to edit • Min 4, Max 8</p>
+          </div>
+          <button
+            id="addMemberBtn"
+            class="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-200 disabled:text-slate-400 text-white text-xs sm:text-sm font-semibold shadow-sm transition flex items-center gap-1.5"
+          >
+            <span>+ Add Member</span>
+          </button>
+        </div>
+
+        <div id="membersList" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <!-- Rendered by JS -->
+        </div>
+      </div>
+
+      <!-- Add New Expense Card -->
+      <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4 sm:p-5 space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="font-bold text-slate-900 text-base">+ Add New Expense</h2>
+          <span id="editingNotice" class="hidden text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-full">
+            Editing Expense
+          </span>
+        </div>
+
+        <!-- Description & Quick Presets -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1.5">Description</label>
+          <input
+            id="expDescInput"
+            type="text"
+            placeholder="e.g., Dinner at Hawker Centre, Grab Ride"
+            class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+          />
+          <div class="flex flex-wrap gap-1.5 mt-2">
+            <button type="button" data-preset="Dinner" class="preset-chip text-xs bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-slate-700 px-2.5 py-1 rounded-lg font-medium transition">🍽️ Dinner</button>
+            <button type="button" data-preset="Grab / Taxi" class="preset-chip text-xs bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-slate-700 px-2.5 py-1 rounded-lg font-medium transition">🚕 Grab / Taxi</button>
+            <button type="button" data-preset="Coffee & Drinks" class="preset-chip text-xs bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-slate-700 px-2.5 py-1 rounded-lg font-medium transition">☕ Coffee & Drinks</button>
+            <button type="button" data-preset="Hotel / Airbnb" class="preset-chip text-xs bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-slate-700 px-2.5 py-1 rounded-lg font-medium transition">🏨 Hotel / Airbnb</button>
+            <button type="button" data-preset="Groceries & Snacks" class="preset-chip text-xs bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-slate-700 px-2.5 py-1 rounded-lg font-medium transition">🛒 Groceries</button>
+          </div>
+        </div>
+
+        <!-- Amount & Paid By -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Total Amount (<span class="currency-symbol">$</span>)</label>
+            <input
+              id="expAmountInput"
+              type="number"
+              inputmode="decimal"
+              step="0.01"
+              min="0"
+              placeholder="0.00"
+              class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+            />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Paid By</label>
+            <select
+              id="expPaidBySelect"
+              class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-semibold text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+            >
+              <!-- Populated by JS -->
+            </select>
+          </div>
+        </div>
+
+        <!-- Split Mode Selector -->
+        <div class="pt-1">
+          <div class="flex items-center justify-between mb-2">
+            <label class="text-xs font-semibold text-slate-700">How to Split?</label>
+            <button
+              id="selectAllSplitBtn"
+              type="button"
+              class="text-xs font-semibold text-indigo-600 hover:text-indigo-800"
+            >
+              Select All
+            </button>
+          </div>
+
+          <div class="grid grid-cols-4 gap-1.5 bg-slate-100 p-1 rounded-xl">
+            <button type="button" data-split-mode="even" class="split-mode-btn py-2 px-2 rounded-lg text-xs font-bold bg-white text-indigo-600 shadow-sm transition">
+              Even (=)
+            </button>
+            <button type="button" data-split-mode="exact" class="split-mode-btn py-2 px-2 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition">
+              Exact ($)
+            </button>
+            <button type="button" data-split-mode="shares" class="split-mode-btn py-2 px-2 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition">
+              Shares (x)
+            </button>
+            <button type="button" data-split-mode="percent" class="split-mode-btn py-2 px-2 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition">
+              Percent (%)
+            </button>
+          </div>
+        </div>
+
+        <!-- Split Breakdown Rows -->
+        <div id="splitBreakdownContainer" class="space-y-2 pt-1">
+          <!-- Rendered dynamically by JS -->
+        </div>
+
+        <!-- Live Validation / Balance Banner -->
+        <div id="splitValidationBanner" class="rounded-xl px-3.5 py-2.5 text-xs font-semibold flex items-center justify-between bg-slate-100 text-slate-700">
+          <span>Enter an amount above to preview each share.</span>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="flex items-center gap-2 pt-1">
+          <button
+            id="cancelEditBtn"
+            type="button"
+            class="hidden px-4 py-3 rounded-xl border border-slate-300 text-slate-700 text-sm font-semibold hover:bg-slate-50 transition"
+          >
+            Cancel
+          </button>
+          <button
+            id="saveExpenseBtn"
+            type="button"
+            class="flex-1 py-3 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white font-bold text-sm shadow-sm transition"
+          >
+            Save Expense
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: EXPENSE LOG -->
+    <section id="tab-expenses" class="hidden space-y-4">
+      <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4 sm:p-5 flex items-center justify-between">
+        <div>
+          <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Total Group Spend</p>
+          <p id="totalSpendDisplay" class="text-2xl font-extrabold text-slate-900 mt-0.5">$0.00</p>
+        </div>
+        <button
+          id="goToAddBtn"
+          class="px-3.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs sm:text-sm font-bold transition"
+        >
+          + Add Expense
+        </button>
+      </div>
+
+      <div id="expenseListContainer" class="space-y-3">
+        <!-- Rendered by JS -->
+      </div>
+    </section>
+
+    <!-- TAB 3: SETTLE UP & SUMMARY -->
+    <section id="tab-settle" class="hidden space-y-5">
+
+      <!-- Simplified Debts Card -->
+      <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4 sm:p-5">
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h2 class="font-bold text-slate-900 text-base">Who Pays Whom</h2>
+            <p class="text-xs text-slate-500">Minimum transfers needed to settle all balances</p>
+          </div>
+          <span class="text-xs font-semibold bg-emerald-50 text-emerald-700 px-2.5 py-1 rounded-full">Simplified</span>
+        </div>
+
+        <div id="settlementsList" class="space-y-2.5">
+          <!-- Rendered by JS -->
+        </div>
+      </div>
+
+      <!-- Member Net Balances Card -->
+      <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4 sm:p-5">
+        <h2 class="font-bold text-slate-900 text-base mb-1">Member Summary</h2>
+        <p class="text-xs text-slate-500 mb-3">Total paid vs. total share consumed</p>
+        <div id="memberBalancesList" class="space-y-2.5">
+          <!-- Rendered by JS -->
+        </div>
+      </div>
+
+      <!-- Export & Record Summary Card -->
+      <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4 sm:p-5 space-y-3">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="font-bold text-slate-900 text-base">Record & Share Summary</h2>
+            <p class="text-xs text-slate-500">Copy for WhatsApp/Telegram, export CSV, or backup data</p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <button
+            id="copySummaryBtn"
+            class="py-3 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm shadow-sm transition flex items-center justify-center gap-2"
+          >
+            <span>📋 Copy Text Summary</span>
+          </button>
+          <button
+            id="exportCsvBtn"
+            class="py-3 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-sm transition flex items-center justify-center gap-2"
+          >
+            <span>📊 Download CSV</span>
+          </button>
+        </div>
+
+        <!-- Backup / Restore JSON -->
+        <div class="grid grid-cols-2 gap-2.5 pt-1">
+          <button
+            id="exportJsonBtn"
+            class="py-2.5 px-3 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold text-xs transition"
+          >
+            💾 Backup File (.json)
+          </button>
+          <label class="py-2.5 px-3 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold text-xs transition text-center cursor-pointer">
+            📂 Restore Backup
+            <input id="importJsonInput" type="file" accept=".json" class="hidden" />
+          </label>
+        </div>
+
+        <pre
+          id="summaryPreviewBox"
+          class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs text-slate-700 whitespace-pre-wrap font-mono max-h-60 overflow-y-auto"
+        ></pre>
+      </div>
+    </section>
+  </main>
+
+  <!-- Toast Notification -->
+  <div
+    id="toast"
+    class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white text-xs sm:text-sm font-semibold px-4 py-2.5 rounded-full shadow-lg opacity-0 pointer-events-none transition-opacity duration-200"
+  >
+    Saved!
+  </div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = 'splitease_standalone_v1';
+      const AVATAR_COLORS = [
+        'bg-indigo-100 text-indigo-700',
+        'bg-emerald-100 text-emerald-700',
+        'bg-amber-100 text-amber-700',
+        'bg-rose-100 text-rose-700',
+        'bg-sky-100 text-sky-700',
+        'bg-purple-100 text-purple-700',
+        'bg-teal-100 text-teal-700',
+        'bg-orange-100 text-orange-700'
+      ];
+
+      const DEFAULT_NAMES = ['Alex', 'Sam', 'Jordan', 'Taylor', 'Casey', 'Jamie', 'Riley', 'Morgan'];
+
+      let state = {
+        tripTitle: 'Weekend Trip & Makan',
+        currency: 'SGD ($)',
+        members: [
+          { id: 'm1', name: 'Alex' },
+          { id: 'm2', name: 'Sam' },
+          { id: 'm3', name: 'Jordan' },
+          { id: 'm4', name: 'Taylor' }
+        ],
+        expenses: []
+      };
+
+      // Form transient state
+      let currentTab = 'add';
+      let editingExpenseId = null;
+      let splitMode = 'even'; // 'even' | 'exact' | 'shares' | 'percent'
+      let splitInputs = {}; // memberId -> { included: bool, exact: string, shares: number, percent: string }
+
+      // DOM Elements
+      const tripTitleInput = document.getElementById('tripTitleInput');
+      const currencySelect = document.getElementById('currencySelect');
+      const saveStatusBadge = document.getElementById('saveStatusBadge');
+      const resetAllBtn = document.getElementById('resetAllBtn');
+      const memberCountPill = document.getElementById('memberCountPill');
+      const addMemberBtn = document.getElementById('addMemberBtn');
+      const membersList = document.getElementById('membersList');
+      const expDescInput = document.getElementById('expDescInput');
+      const expAmountInput = document.getElementById('expAmountInput');
+      const expPaidBySelect = document.getElementById('expPaidBySelect');
+      const splitBreakdownContainer = document.getElementById('splitBreakdownContainer');
+      const splitValidationBanner = document.getElementById('splitValidationBanner');
+      const saveExpenseBtn = document.getElementById('saveExpenseBtn');
+      const cancelEditBtn = document.getElementById('cancelEditBtn');
+      const editingNotice = document.getElementById('editingNotice');
+      const selectAllSplitBtn = document.getElementById('selectAllSplitBtn');
+      const expenseCountBadge = document.getElementById('expenseCountBadge');
+      const totalSpendDisplay = document.getElementById('totalSpendDisplay');
+      const expenseListContainer = document.getElementById('expenseListContainer');
+      const settlementsList = document.getElementById('settlementsList');
+      const memberBalancesList = document.getElementById('memberBalancesList');
+      const summaryPreviewBox = document.getElementById('summaryPreviewBox');
+      const copySummaryBtn = document.getElementById('copySummaryBtn');
+      const exportCsvBtn = document.getElementById('exportCsvBtn');
+      const exportJsonBtn = document.getElementById('exportJsonBtn');
+      const importJsonInput = document.getElementById('importJsonInput');
+      const toastEl = document.getElementById('toast');
+
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.remove('opacity-0');
+        clearTimeout(showToast._t);
+        showToast._t = setTimeout(() => toastEl.classList.add('opacity-0'), 2200);
+      }
+
+      function getCurrencySymbol() {
+        const match = state.currency.match(/\(([^)]+)\)/);
+        return match ? match[1] : '$';
+      }
+
+      function formatMoney(num) {
+        const val = Number(num) || 0;
+        return `${getCurrencySymbol()}${val.toFixed(2)}`;
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          saveStatusBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Saved`;
+        } catch (e) {
+          saveStatusBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span> Local storage restricted`;
+        }
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && Array.isArray(parsed.members) && parsed.members.length >= 4) {
+              state = parsed;
+            }
+          }
+        } catch (e) {
+          console.warn('Could not load saved state:', e);
+        }
+      }
+
+      function syncSplitInputsWithMembers(resetValues = false) {
+        const next = {};
+        state.members.forEach((m) => {
+          const prev = splitInputs[m.id];
+          next[m.id] = {
+            included: resetValues || !prev ? true : prev.included,
+            exact: resetValues || !prev ? '' : prev.exact,
+            shares: resetValues || !prev ? 1 : prev.shares,
+            percent: resetValues || !prev ? '' : prev.percent
+          };
+        });
+        splitInputs = next;
+      }
+
+      // Compute exact cent-accurate split for current form inputs
+      function computeFormSplits() {
+        const total = Math.round((parseFloat(expAmountInput.value) || 0) * 100) / 100;
+        const totalCents = Math.round(total * 100);
+        const splits = {};
+        state.members.forEach((m) => (splits[m.id] = 0));
+
+        if (splitMode === 'even') {
+          const included = state.members.filter((m) => splitInputs[m.id]?.included);
+          if (included.length === 0) {
+            return { valid: false, message: 'Select at least 1 member to split with.', splits, total };
+          }
+          if (totalCents <= 0) {
+            return { valid: false, message: `Splitting evenly among ${included.length} people.`, splits, total };
+          }
+          const base = Math.floor(totalCents / included.length);
+          let rem = totalCents - base * included.length;
+          included.forEach((m) => {
+            const extra = rem > 0 ? 1 : 0;
+            if (rem > 0) rem--;
+            splits[m.id] = (base + extra) / 100;
+          });
+          const perPerson = total / included.length;
+          return {
+            valid: true,
+            message: `${formatMoney(perPerson)} / person (${included.length} selected)`,
+            splits,
+            total
+          };
+        }
+
+        if (splitMode === 'exact') {
+          let sumCents = 0;
+          state.members.forEach((m) => {
+            const val = parseFloat(splitInputs[m.id]?.exact) || 0;
+            const c = Math.round(val * 100);
+            splits[m.id] = c / 100;
+            sumCents += c;
+          });
+          const diffCents = totalCents - sumCents;
+          if (totalCents <= 0) {
+            return { valid: false, message: 'Enter total amount first.', splits, total };
+          }
+          if (diffCents === 0) {
+            return { valid: true, message: `Exact amounts match total (${formatMoney(total)})`, splits, total };
+          }
+          const diffAbs = Math.abs(diffCents) / 100;
+          const label = diffCents > 0 ? `${formatMoney(diffAbs)} left to assign` : `${formatMoney(diffAbs)} over total`;
+          return { valid: false, message: label, splits, total };
+        }
+
+        if (splitMode === 'shares') {
+          let totalShares = 0;
+          state.members.forEach((m) => {
+            totalShares += Math.max(0, Number(splitInputs[m.id]?.shares) || 0);
+          });
+          if (totalShares <= 0) {
+            return { valid: false, message: 'Assign at least 1 share.', splits, total };
+          }
+          if (totalCents <= 0) {
+            return { valid: false, message: `Total shares: ${totalShares}x`, splits, total };
+          }
+          let assignedCents = 0;
+          let maxMemberId = state.members[0].id;
+          let maxShare = -1;
+          state.members.forEach((m) => {
+            const s = Math.max(0, Number(splitInputs[m.id]?.shares) || 0);
+            if (s > maxShare) {
+              maxShare = s;
+              maxMemberId = m.id;
+            }
+            const c = Math.floor((totalCents * s) / totalShares);
+            splits[m.id] = c / 100;
+            assignedCents += c;
+          });
+          const rem = totalCents - assignedCents;
+          if (rem !== 0) {
+            splits[maxMemberId] = Math.round((splits[maxMemberId] * 100 + rem)) / 100;
+          }
+          return {
+            valid: true,
+            message: `Split across ${totalShares} total shares`,
+            splits,
+            total
+          };
+        }
+
+        if (splitMode === 'percent') {
+          let totalPct = 0;
+          state.members.forEach((m) => {
+            totalPct += parseFloat(splitInputs[m.id]?.percent) || 0;
+          });
+          totalPct = Math.round(totalPct * 100) / 100;
+          if (Math.abs(totalPct - 100) > 0.01) {
+            const remPct = Math.round((100 - totalPct) * 100) / 100;
+            const msg = remPct > 0 ? `${remPct}% remaining (currently ${totalPct}%)` : `${Math.abs(remPct)}% over 100%`;
+            return { valid: false, message: msg, splits, total };
+          }
+          if (totalCents <= 0) {
+            return { valid: false, message: 'Percentages equal 100%. Enter total amount.', splits, total };
+          }
+          let assignedCents = 0;
+          let maxMemberId = state.members[0].id;
+          let maxPct = -1;
+          state.members.forEach((m) => {
+            const p = parseFloat(splitInputs[m.id]?.percent) || 0;
+            if (p > maxPct) {
+              maxPct = p;
+              maxMemberId = m.id;
+            }
+            const c = Math.floor((totalCents * p) / 100);
+            splits[m.id] = c / 100;
+            assignedCents += c;
+          });
+          const rem = totalCents - assignedCents;
+          if (rem !== 0) {
+            splits[maxMemberId] = Math.round((splits[maxMemberId] * 100 + rem)) / 100;
+          }
+          return { valid: true, message: '100% allocated', splits, total };
+        }
+
+        return { valid: false, message: '', splits, total };
+      }
+
+      function renderHeaderAndCurrency() {
+        tripTitleInput.value = state.tripTitle;
+        currencySelect.value = state.currency;
+        document.querySelectorAll('.currency-symbol').forEach((el) => {
+          el.textContent = getCurrencySymbol();
+        });
+      }
+
+      function renderMembers() {
+        const count = state.members.length;
+        memberCountPill.textContent = `${count} / 8`;
+        addMemberBtn.disabled = count >= 8;
+
+        membersList.innerHTML = state.members
+          .map((m, idx) => {
+            const colorClass = AVATAR_COLORS[idx % AVATAR_COLORS.length];
+            const initial = (m.name.trim()[0] || '?').toUpperCase();
+            const canRemove = count > 4;
+            return `
+              <div class="flex items-center gap-2 bg-slate-50 border border-slate-200/90 rounded-xl px-3 py-2">
+                <div class="w-7 h-7 rounded-lg ${colorClass} flex items-center justify-center font-bold text-xs shrink-0">
+                  ${initial}
+                </div>
+                <input
+                  type="text"
+                  data-member-id="${m.id}"
+                  value="${escapeHtml(m.name)}"
+                  class="member-name-input flex-1 min-w-0 bg-transparent text-sm font-semibold text-slate-900 focus:outline-none focus:bg-white focus:px-1.5 rounded"
+                />
+                ${
+                  canRemove
+                    ? `<button type="button" data-remove-member="${m.id}" title="Remove member" class="text-slate-400 hover:text-rose-600 p-1 rounded transition">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                      </button>`
+                    : ''
+                }
+              </div>
+            `;
+          })
+          .join('');
+
+        // Update Paid By dropdown while preserving selection
+        const prevPaidBy = expPaidBySelect.value;
+        expPaidBySelect.innerHTML = state.members
+          .map((m) => `<option value="${m.id}">${escapeHtml(m.name)}</option>`)
+          .join('');
+        if (state.members.some((m) => m.id === prevPaidBy)) {
+          expPaidBySelect.value = prevPaidBy;
+        }
+      }
+
+      function renderSplitBreakdown() {
+        const { valid, message, splits } = computeFormSplits();
+        selectAllSplitBtn.classList.toggle('hidden', splitMode !== 'even');
+
+        splitBreakdownContainer.innerHTML = state.members
+          .map((m, idx) => {
+            const colorClass = AVATAR_COLORS[idx % AVATAR_COLORS.length];
+            const initial = (m.name.trim()[0] || '?').toUpperCase();
+            const inp = splitInputs[m.id] || { included: true, exact: '', shares: 1, percent: '' };
+            const shareAmt = splits[m.id] || 0;
+
+            if (splitMode === 'even') {
+              return `
+                <label class="flex items-center justify-between p-2.5 rounded-xl border ${
+                  inp.included ? 'border-indigo-200 bg-indigo-50/40' : 'border-slate-200 bg-white opacity-60'
+                } cursor-pointer transition">
+                  <div class="flex items-center gap-2.5">
+                    <input
+                      type="checkbox"
+                      data-even-member="${m.id}"
+                      ${inp.included ? 'checked' : ''}
+                      class="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500"
+                    />
+                    <span class="w-6 h-6 rounded-md ${colorClass} flex items-center justify-center font-bold text-xs">${initial}</span>
+                    <span class="text-sm font-semibold text-slate-800">${escapeHtml(m.name)}</span>
+                  </div>
+                  <span class="text-sm font-bold ${inp.included ? 'text-indigo-700' : 'text-slate-400'}">
+                    ${formatMoney(shareAmt)}
+                  </span>
+                </label>
+              `;
+            }
+
+            if (splitMode === 'exact') {
+              return `
+                <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl border border-slate-200 bg-slate-50/60">
+                  <div class="flex items-center gap-2.5 min-w-0">
+                    <span class="w-6 h-6 rounded-md ${colorClass} flex items-center justify-center font-bold text-xs shrink-0">${initial}</span>
+                    <span class="text-sm font-semibold text-slate-800 truncate">${escapeHtml(m.name)}</span>
+                  </div>
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    <span class="text-xs font-semibold text-slate-400">${getCurrencySymbol()}</span>
+                    <input
+                      type="number"
+                      inputmode="decimal"
+                      step="0.01"
+                      min="0"
+                      placeholder="0.00"
+                      data-exact-member="${m.id}"
+                      value="${inp.exact}"
+                      class="w-24 text-right rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    />
+                  </div>
+                </div>
+              `;
+            }
+
+            if (splitMode === 'shares') {
+              return `
+                <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl border border-slate-200 bg-slate-50/60">
+                  <div class="flex items-center gap-2.5 min-w-0">
+                    <span class="w-6 h-6 rounded-md ${colorClass} flex items-center justify-center font-bold text-xs shrink-0">${initial}</span>
+                    <div class="min-w-0">
+                      <p class="text-sm font-semibold text-slate-800 truncate">${escapeHtml(m.name)}</p>
+                      <p class="text-xs text-slate-500">${formatMoney(shareAmt)}</p>
+                    </div>
+                  </div>
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    <button type="button" data-share-step="-1" data-share-member="${m.id}" class="w-8 h-8 rounded-lg bg-white border border-slate-300 font-bold text-slate-700 hover:bg-slate-100">-</button>
+                    <span class="w-10 text-center text-sm font-bold text-slate-900">${inp.shares}x</span>
+                    <button type="button" data-share-step="1" data-share-member="${m.id}" class="w-8 h-8 rounded-lg bg-white border border-slate-300 font-bold text-slate-700 hover:bg-slate-100">+</button>
+                  </div>
+                </div>
+              `;
+            }
+
+            if (splitMode === 'percent') {
+              return `
+                <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl border border-slate-200 bg-slate-50/60">
+                  <div class="flex items-center gap-2.5 min-w-0">
+                    <span class="w-6 h-6 rounded-md ${colorClass} flex items-center justify-center font-bold text-xs shrink-0">${initial}</span>
+                    <div class="min-w-0">
+                      <p class="text-sm font-semibold text-slate-800 truncate">${escapeHtml(m.name)}</p>
+                      <p class="text-xs text-slate-500">${formatMoney(shareAmt)}</p>
+                    </div>
+                  </div>
+                  <div class="flex items-center gap-1 shrink-0">
+                    <input
+                      type="number"
+                      inputmode="decimal"
+                      step="0.1"
+                      min="0"
+                      max="100"
+                      placeholder="0"
+                      data-percent-member="${m.id}"
+                      value="${inp.percent}"
+                      class="w-20 text-right rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    />
+                    <span class="text-xs font-bold text-slate-500">%</span>
+                  </div>
+                </div>
+              `;
+            }
+          })
+          .join('');
+
+        splitValidationBanner.textContent = message;
+        splitValidationBanner.className = `rounded-xl px-3.5 py-2.5 text-xs font-semibold flex items-center justify-between ${
+          valid
+            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+            : 'bg-amber-50 text-amber-800 border border-amber-200'
+        }`;
+      }
+
+      function getMemberName(id) {
+        const found = state.members.find((m) => m.id === id);
+        return found ? found.name : 'Unknown';
+      }
+
+      function calculateBalancesAndSettlements() {
+        const paidMap = {};
+        const owedMap = {};
+        const netMap = {};
+        state.members.forEach((m) => {
+          paidMap[m.id] = 0;
+          owedMap[m.id] = 0;
+          netMap[m.id] = 0;
+        });
+
+        let totalSpend = 0;
+        state.expenses.forEach((exp) => {
+          const amt = Number(exp.amount) || 0;
+          totalSpend += amt;
+          if (paidMap[exp.paidBy] !== undefined) {
+            paidMap[exp.paidBy] += amt;
+          }
+          Object.entries(exp.splits || {}).forEach(([mid, share]) => {
+            if (owedMap[mid] !== undefined) {
+              owedMap[mid] += Number(share) || 0;
+            }
+          });
+        });
+
+        const debtors = [];
+        const creditors = [];
+        state.members.forEach((m) => {
+          const net = Math.round((paidMap[m.id] - owedMap[m.id]) * 100) / 100;
+          netMap[m.id] = net;
+          if (net < -0.009) {
+            debtors.push({ id: m.id, amount: Math.abs(net) });
+          } else if (net > 0.009) {
+            creditors.push({ id: m.id, amount: net });
+          }
+        });
+
+        debtors.sort((a, b) => b.amount - a.amount);
+        creditors.sort((a, b) => b.amount - a.amount);
+
+        const settlements = [];
+        let i = 0;
+        let j = 0;
+        while (i < debtors.length && j < creditors.length) {
+          const d = debtors[i];
+          const c = creditors[j];
+          const transfer = Math.min(d.amount, c.amount);
+          if (transfer >= 0.01) {
+            settlements.push({
+              from: d.id,
+              to: c.id,
+              amount: Math.round(transfer * 100) / 100
+            });
+          }
+          d.amount = Math.round((d.amount - transfer) * 100) / 100;
+          c.amount = Math.round((c.amount - transfer) * 100) / 100;
+          if (d.amount < 0.01) i++;
+          if (c.amount < 0.01) j++;
+        }
+
+        return { totalSpend, paidMap, owedMap, netMap, settlements };
+      }
+
+      function renderExpensesList() {
+        expenseCountBadge.textContent = state.expenses.length;
+        const { totalSpend } = calculateBalancesAndSettlements();
+        totalSpendDisplay.textContent = formatMoney(totalSpend);
+
+        if (state.expenses.length === 0) {
+          expenseListContainer.innerHTML = `
+            <div class="bg-white rounded-2xl border border-dashed border-slate-300 p-8 text-center">
+              <p class="text-sm font-semibold text-slate-700">No expenses recorded yet</p>
+              <p class="text-xs text-slate-500 mt-1">Add your first meal, ride, or booking under "+ Add & Group".</p>
+            </div>
+          `;
+          return;
+        }
+
+        expenseListContainer.innerHTML = state.expenses
+          .slice()
+          .reverse()
+          .map((exp) => {
+            const payerName = getMemberName(exp.paidBy);
+            const activeSplits = Object.entries(exp.splits || {}).filter(([, val]) => val > 0);
+            const breakdownText = activeSplits
+              .map(([mid, val]) => `${getMemberName(mid)} (${formatMoney(val)})`)
+              .join(', ');
+
+            return `
+              <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4 space-y-2">
+                <div class="flex items-start justify-between gap-3">
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-2">
+                      <h3 class="font-bold text-slate-900 text-sm sm:text-base truncate">${escapeHtml(exp.description)}</h3>
+                      <span class="text-[11px] font-semibold uppercase px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 shrink-0">${exp.splitMode}</span>
+                    </div>
+                    <p class="text-xs text-slate-500 mt-0.5">
+                      Paid by <span class="font-semibold text-slate-800">${escapeHtml(payerName)}</span> • ${exp.date || ''}
+                    </p>
+                  </div>
+                  <p class="font-extrabold text-slate-900 text-base shrink-0">${formatMoney(exp.amount)}</p>
+                </div>
+
+                <p class="text-xs text-slate-600 bg-slate-50 rounded-lg px-2.5 py-1.5 leading-relaxed">
+                  ${escapeHtml(breakdownText)}
+                </p>
+
+                <div class="flex items-center justify-end gap-2 pt-1">
+                  <button type="button" data-edit-expense="${exp.id}" class="text-xs font-semibold text-indigo-600 hover:bg-indigo-50 px-2.5 py-1 rounded-lg transition">
+                    Edit
+                  </button>
+                  <button type="button" data-delete-expense="${exp.id}" class="text-xs font-semibold text-rose-600 hover:bg-rose-50 px-2.5 py-1 rounded-lg transition">
+                    Delete
+                  </button>
+                </div>
+              </div>
+            `;
+          })
+          .join('');
+      }
+
+      function generateTextSummary() {
+        const { totalSpend, paidMap, owedMap, netMap, settlements } = calculateBalancesAndSettlements();
+        const lines = [];
+        lines.push(`🧾 ${state.tripTitle.toUpperCase()} — EXPENSE SUMMARY`);
+        lines.push(`Total Group Spend: ${formatMoney(totalSpend)} (${state.expenses.length} items)`);
+        lines.push('');
+
+        if (settlements.length > 0) {
+          lines.push('💸 WHO PAYS WHOM:');
+          settlements.forEach((s) => {
+            lines.push(`• ${getMemberName(s.from)} ➜ ${getMemberName(s.to)}: ${formatMoney(s.amount)}`);
+          });
+        } else {
+          lines.push('💸 WHO PAYS WHOM: All settled up!');
+        }
+
+        lines.push('');
+        lines.push('👥 MEMBER BALANCES (Paid | Share | Net):');
+        state.members.forEach((m) => {
+          const net = netMap[m.id] || 0;
+          const sign = net > 0 ? '+' : '';
+          lines.push(
+            `• ${m.name}: Paid ${formatMoney(paidMap[m.id])} | Share ${formatMoney(owedMap[m.id])} | Net ${sign}${formatMoney(net)}`
+          );
+        });
+
+        if (state.expenses.length > 0) {
+          lines.push('');
+          lines.push('📋 EXPENSE LOG:');
+          state.expenses.forEach((exp, idx) => {
+            lines.push(`${idx + 1}. ${exp.description} — ${formatMoney(exp.amount)} (Paid by ${getMemberName(exp.paidBy)})`);
+          });
+        }
+
+        return lines.join('\n');
+      }
+
+      function renderSettleUp() {
+        const { paidMap, owedMap, netMap, settlements } = calculateBalancesAndSettlements();
+
+        if (settlements.length === 0) {
+          settlementsList.innerHTML = `
+            <div class="rounded-xl bg-slate-50 border border-slate-200 p-4 text-center text-xs font-semibold text-slate-600">
+              Everyone is settled up! Add expenses to see who owes whom.
+            </div>
+          `;
+        } else {
+          settlementsList.innerHTML = settlements
+            .map(
+              (s) => `
+              <div class="flex items-center justify-between gap-2 p-3 rounded-xl bg-indigo-50/60 border border-indigo-100">
+                <div class="flex items-center gap-2 min-w-0 text-sm">
+                  <span class="font-bold text-slate-900 truncate">${escapeHtml(getMemberName(s.from))}</span>
+                  <span class="text-xs font-semibold text-slate-400">pays</span>
+                  <span class="font-bold text-indigo-700 truncate">${escapeHtml(getMemberName(s.to))}</span>
+                </div>
+                <span class="font-extrabold text-indigo-700 text-base shrink-0">${formatMoney(s.amount)}</span>
+              </div>
+            `
+            )
+            .join('');
+        }
+
+        memberBalancesList.innerHTML = state.members
+          .map((m, idx) => {
+            const colorClass = AVATAR_COLORS[idx % AVATAR_COLORS.length];
+            const initial = (m.name.trim()[0] || '?').toUpperCase();
+            const net = netMap[m.id] || 0;
+            const netBadge =
+              net > 0.009
+                ? `<span class="text-xs font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md">+${formatMoney(net)} gets back</span>`
+                : net < -0.009
+                ? `<span class="text-xs font-bold text-rose-700 bg-rose-50 px-2 py-0.5 rounded-md">-${formatMoney(Math.abs(net))} owes</span>`
+                : `<span class="text-xs font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md">Settled</span>`;
+
+            return `
+              <div class="flex items-center justify-between gap-2 p-3 rounded-xl border border-slate-200/80">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <span class="w-7 h-7 rounded-lg ${colorClass} flex items-center justify-center font-bold text-xs shrink-0">${initial}</span>
+                  <div class="min-w-0">
+                    <p class="text-sm font-bold text-slate-900 truncate">${escapeHtml(m.name)}</p>
+                    <p class="text-xs text-slate-500">Paid ${formatMoney(paidMap[m.id])} • Share ${formatMoney(owedMap[m.id])}</p>
+                  </div>
+                </div>
+                <div class="shrink-0">${netBadge}</div>
+              </div>
+            `;
+          })
+          .join('');
+
+        summaryPreviewBox.textContent = generateTextSummary();
+      }
+
+      function renderAll() {
+        renderHeaderAndCurrency();
+        renderMembers();
+        renderSplitBreakdown();
+        renderExpensesList();
+        renderSettleUp();
+      }
+
+      function switchTab(tabName) {
+        currentTab = tabName;
+        document.querySelectorAll('.tab-btn').forEach((btn) => {
+          const active = btn.dataset.tab === tabName;
+          btn.classList.toggle('border-indigo-600', active);
+          btn.classList.toggle('text-indigo-600', active);
+          btn.classList.toggle('border-transparent', !active);
+          btn.classList.toggle('text-slate-500', !active);
+        });
+        document.getElementById('tab-add').classList.toggle('hidden', tabName !== 'add');
+        document.getElementById('tab-expenses').classList.toggle('hidden', tabName !== 'expenses');
+        document.getElementById('tab-settle').classList.toggle('hidden', tabName !== 'settle');
+
+        if (tabName === 'expenses') renderExpensesList();
+        if (tabName === 'settle') renderSettleUp();
+      }
+
+      function resetExpenseForm() {
+        editingExpenseId = null;
+        expDescInput.value = '';
+        expAmountInput.value = '';
+        splitMode = 'even';
+        syncSplitInputsWithMembers(true);
+        updateSplitModeButtons();
+        editingNotice.classList.add('hidden');
+        cancelEditBtn.classList.add('hidden');
+        saveExpenseBtn.textContent = 'Save Expense';
+        renderSplitBreakdown();
+      }
+
+      function updateSplitModeButtons() {
+        document.querySelectorAll('.split-mode-btn').forEach((btn) => {
+          const active = btn.dataset.splitMode === splitMode;
+          btn.classList.toggle('bg-white', active);
+          btn.classList.toggle('text-indigo-600', active);
+          btn.classList.toggle('shadow-sm', active);
+          btn.classList.toggle('font-bold', active);
+          btn.classList.toggle('text-slate-600', !active);
+          btn.classList.toggle('font-semibold', !active);
+        });
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      // Event Listeners
+      document.querySelectorAll('.tab-btn').forEach((btn) => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+
+      document.getElementById('goToAddBtn').addEventListener('click', () => switchTab('add'));
+
+      tripTitleInput.addEventListener('input', () => {
+        state.tripTitle = tripTitleInput.value || 'Group Expenses';
+        saveState();
+      });
+
+      currencySelect.addEventListener('change', () => {
+        state.currency = currencySelect.value;
+        saveState();
+        renderAll();
+      });
+
+      addMemberBtn.addEventListener('click', () => {
+        if (state.members.length >= 8) return;
+        const usedNames = new Set(state.members.map((m) => m.name.trim().toLowerCase()));
+        const nextName =
+          DEFAULT_NAMES.find((n) => !usedNames.has(n.toLowerCase())) || `Member ${state.members.length + 1}`;
+        const newId = 'm_' + Date.now();
+        state.members.push({ id: newId, name: nextName });
+        syncSplitInputsWithMembers(false);
+        saveState();
+        renderAll();
+        showToast(`Added ${nextName}`);
+      });
+
+      membersList.addEventListener('input', (e) => {
+        if (e.target.classList.contains('member-name-input')) {
+          const id = e.target.dataset.memberId;
+          const member = state.members.find((m) => m.id === id);
+          if (member) {
+            member.name = e.target.value;
+            saveState();
+            // Update select options & split labels cleanly
+            const prevPaidBy = expPaidBySelect.value;
+            expPaidBySelect.innerHTML = state.members
+              .map((m) => `<option value="${m.id}">${escapeHtml(m.name || 'Unnamed')}</option>`)
+              .join('');
+            expPaidBySelect.value = prevPaidBy;
+            renderSplitBreakdown();
+          }
+        }
+      });
+
+      membersList.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-remove-member]');
+        if (!btn) return;
+        if (state.members.length <= 4) {
+          showToast('Minimum 4 members required');
+          return;
+        }
+        const id = btn.dataset.removeMember;
+        const isUsedInExpenses = state.expenses.some(
+          (exp) => exp.paidBy === id || (exp.splits && (exp.splits[id] || 0) > 0)
+        );
+        if (isUsedInExpenses) {
+          showToast('Cannot remove member with existing expenses');
+          return;
+        }
+        state.members = state.members.filter((m) => m.id !== id);
+        delete splitInputs[id];
+        saveState();
+        renderAll();
+      });
+
+      document.querySelectorAll('.preset-chip').forEach((chip) => {
+        chip.addEventListener('click', () => {
+          expDescInput.value = chip.dataset.preset;
+          expAmountInput.focus();
+        });
+      });
+
+      expAmountInput.addEventListener('input', renderSplitBreakdown);
+
+      document.querySelectorAll('.split-mode-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          splitMode = btn.dataset.splitMode;
+          updateSplitModeButtons();
+          renderSplitBreakdown();
+        });
+      });
+
+      selectAllSplitBtn.addEventListener('click', () => {
+        const allSelected = state.members.every((m) => splitInputs[m.id]?.included);
+        state.members.forEach((m) => {
+          if (!splitInputs[m.id]) splitInputs[m.id] = { included: true, exact: '', shares: 1, percent: '' };
+          splitInputs[m.id].included = !allSelected;
+        });
+        renderSplitBreakdown();
+      });
+
+      splitBreakdownContainer.addEventListener('change', (e) => {
+        if (e.target.dataset.evenMember) {
+          const id = e.target.dataset.evenMember;
+          splitInputs[id].included = e.target.checked;
+          renderSplitBreakdown();
+        }
+      });
+
+      splitBreakdownContainer.addEventListener('input', (e) => {
+        if (e.target.dataset.exactMember) {
+          splitInputs[e.target.dataset.exactMember].exact = e.target.value;
+          renderSplitBreakdown();
+        }
+        if (e.target.dataset.percentMember) {
+          splitInputs[e.target.dataset.percentMember].percent = e.target.value;
+          renderSplitBreakdown();
+        }
+      });
+
+      splitBreakdownContainer.addEventListener('click', (e) => {
+        const stepBtn = e.target.closest('[data-share-step]');
+        if (stepBtn) {
+          const id = stepBtn.dataset.shareMember;
+          const delta = Number(stepBtn.dataset.shareStep);
+          const current = Number(splitInputs[id]?.shares) || 0;
+          splitInputs[id].shares = Math.max(0, current + delta);
+          renderSplitBreakdown();
+        }
+      });
+
+      saveExpenseBtn.addEventListener('click', () => {
+        const desc = expDescInput.value.trim() || 'Group Expense';
+        const { valid, message, splits, total } = computeFormSplits();
+
+        if (total <= 0) {
+          showToast('Please enter a valid amount');
+          expAmountInput.focus();
+          return;
+        }
+        if (!valid) {
+          showToast(message);
+          return;
+        }
+
+        const paidBy = expPaidBySelect.value || state.members[0].id;
+        const todayStr = new Date().toLocaleDateString('en-SG', { day: 'numeric', month: 'short' });
+
+        if (editingExpenseId) {
+          const idx = state.expenses.findIndex((ex) => ex.id === editingExpenseId);
+          if (idx !== -1) {
+            state.expenses[idx] = {
+              ...state.expenses[idx],
+              description: desc,
+              amount: total,
+              paidBy,
+              splitMode,
+              splits
+            };
+          }
+          showToast('Expense updated');
+        } else {
+          state.expenses.push({
+            id: 'exp_' + Date.now(),
+            description: desc,
+            amount: total,
+            paidBy,
+            splitMode,
+            splits,
+            date: todayStr
+          });
+          showToast('Expense added');
+        }
+
+        saveState();
+        resetExpenseForm();
+        renderAll();
+      });
+
+      cancelEditBtn.addEventListener('click', () => {
+        resetExpenseForm();
+      });
+
+      expenseListContainer.addEventListener('click', (e) => {
+        const delBtn = e.target.closest('[data-delete-expense]');
+        if (delBtn) {
+          const id = delBtn.dataset.deleteExpense;
+          state.expenses = state.expenses.filter((ex) => ex.id !== id);
+          saveState();
+          renderAll();
+          showToast('Expense deleted');
+          return;
+        }
+
+        const editBtn = e.target.closest('[data-edit-expense]');
+        if (editBtn) {
+          const id = editBtn.dataset.editExpense;
+          const exp = state.expenses.find((ex) => ex.id === id);
+          if (!exp) return;
+
+          editingExpenseId = exp.id;
+          expDescInput.value = exp.description;
+          expAmountInput.value = exp.amount;
+          expPaidBySelect.value = exp.paidBy;
+          splitMode = exp.splitMode || 'even';
+          updateSplitModeButtons();
+
+          syncSplitInputsWithMembers(true);
+          state.members.forEach((m) => {
+            const val = (exp.splits && exp.splits[m.id]) || 0;
+            splitInputs[m.id].included = val > 0;
+            splitInputs[m.id].exact = val > 0 ? val.toFixed(2) : '';
+            splitInputs[m.id].shares = val > 0 ? 1 : 0;
+            splitInputs[m.id].percent = exp.amount > 0 && val > 0 ? ((val / exp.amount) * 100).toFixed(1) : '';
+          });
+
+          editingNotice.classList.remove('hidden');
+          cancelEditBtn.classList.remove('hidden');
+          saveExpenseBtn.textContent = 'Update Expense';
+          renderSplitBreakdown();
+          switchTab('add');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+      });
+
+      copySummaryBtn.addEventListener('click', async () => {
+        const text = generateTextSummary();
+        try {
+          await navigator.clipboard.writeText(text);
+          showToast('Summary copied to clipboard!');
+        } catch (err) {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+          showToast('Summary copied!');
+        }
+      });
+
+      exportCsvBtn.addEventListener('click', () => {
+        const headers = ['Date', 'Description', 'Paid By', 'Total Amount', 'Split Mode', ...state.members.map((m) => m.name)];
+        const rows = state.expenses.map((exp) => [
+          exp.date || '',
+          `"${String(exp.description).replace(/"/g, '""')}"`,
+          `"${String(getMemberName(exp.paidBy)).replace(/"/g, '""')}"`,
+          Number(exp.amount).toFixed(2),
+          exp.splitMode,
+          ...state.members.map((m) => Number((exp.splits && exp.splits[m.id]) || 0).toFixed(2))
+        ]);
+        const csvContent = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${state.tripTitle.replace(/[^a-z0-9]/gi, '_').toLowerCase()}_expenses.csv`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('CSV downloaded');
+      });
+
+      exportJsonBtn.addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${state.tripTitle.replace(/[^a-z0-9]/gi, '_').toLowerCase()}_backup.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('Backup JSON saved');
+      });
+
+      importJsonInput.addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          try {
+            const parsed = JSON.parse(ev.target.result);
+            if (parsed && Array.isArray(parsed.members) && parsed.members.length >= 4) {
+              state = parsed;
+              syncSplitInputsWithMembers(true);
+              saveState();
+              renderAll();
+              showToast('Backup restored!');
+            } else {
+              showToast('Invalid backup file');
+            }
+          } catch (err) {
+            showToast('Could not read JSON file');
+          }
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+      });
+
+      resetAllBtn.addEventListener('click', () => {
+        if (!confirm('Clear all expenses and reset group members to default?')) return;
+        state = {
+          tripTitle: 'Weekend Trip & Makan',
+          currency: 'SGD ($)',
+          members: [
+            { id: 'm1', name: 'Alex' },
+            { id: 'm2', name: 'Sam' },
+            { id: 'm3', name: 'Jordan' },
+            { id: 'm4', name: 'Taylor' }
+          ],
+          expenses: []
+        };
+        resetExpenseForm();
+        saveState();
+        renderAll();
+        showToast('Reset complete');
+      });
+
+      // Initialize
+      loadState();
+      syncSplitInputsWithMembers(true);
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
